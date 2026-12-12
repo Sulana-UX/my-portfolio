@@ -173,6 +173,377 @@
   vids.forEach(v => io.observe(v));
 })();
 
+// ===== Project architecture diagrams (modal) =====
+(function architecture() {
+  const modal = document.getElementById('archModal');
+  if (!modal) return;
+  const NS = 'http://www.w3.org/2000/svg';
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const W = 1000, H = 520, NW = 164, NH = 62;
+
+  // icon: a logo file in assets/logos, or a built-in glyph (g:name)
+  const ARCH = {
+    cineverse: {
+      title: 'Cineverse', summary: 'React single-page app talking to an Express API, with Supabase for data and auth, PayHere for payments and emailed QR e-tickets.',
+      nodes: [
+        { id: 'user', x: 95, y: 260, t: 'Moviegoer', s: 'Browser', i: 'g:user' },
+        { id: 'web', x: 330, y: 260, t: 'React + Vite', s: 'SPA · Vercel', i: 'react' },
+        { id: 'api', x: 575, y: 260, t: 'Express API', s: 'Node.js · Vercel', i: 'express' },
+        { id: 'db', x: 860, y: 110, t: 'Supabase', s: 'PostgreSQL · Auth', i: 'supabase' },
+        { id: 'pay', x: 860, y: 260, t: 'PayHere', s: 'Payments', i: 'g:card' },
+        { id: 'mail', x: 860, y: 410, t: 'Email', s: 'QR e-tickets', i: 'g:mail' },
+        { id: 'ci', x: 575, y: 440, t: 'GitHub Actions', s: 'Tests on push', i: 'githubactions' },
+      ],
+      edges: [['user', 'web', 'HTTPS', 2], ['web', 'api', 'REST', 2], ['api', 'db', 'SQL', 2], ['api', 'pay', 'checkout', 2], ['api', 'mail', 'e-ticket', 1], ['ci', 'api', 'CI', 0]],
+    },
+    dineai: {
+      title: 'Dine AI', summary: 'Next.js front-end, a NestJS API pushing live orders over Socket.IO, and a separate FastAPI service that uses Gemini and scikit-learn.',
+      nodes: [
+        { id: 'guest', x: 115, y: 150, t: 'Guest phone', s: 'Scans table QR', i: 'g:phone' },
+        { id: 'staff', x: 115, y: 380, t: 'Kitchen & waiters', s: 'KDS · staff PWA', i: 'g:users' },
+        { id: 'web', x: 335, y: 260, t: 'Next.js 16', s: 'Frontend · Vercel', i: 'nextjs' },
+        { id: 'api', x: 585, y: 260, t: 'NestJS 11', s: 'API · Azure', i: 'nestjs' },
+        { id: 'ai', x: 860, y: 100, t: 'FastAPI AI', s: 'Gemini · scikit-learn', i: 'fastapi' },
+        { id: 'db', x: 860, y: 260, t: 'PostgreSQL', s: 'Prisma · Supabase', i: 'postgresql' },
+        { id: 'pay', x: 860, y: 420, t: 'PayHere', s: 'Payments', i: 'g:card' },
+      ],
+      edges: [['guest', 'web', 'HTTPS', 2], ['staff', 'web', 'HTTPS', 2], ['web', 'api', 'REST', 2], ['api', 'staff', 'Socket.IO', 1, 'low'], ['api', 'ai', 'upsell · forecast', 2], ['api', 'db', 'Prisma', 2], ['api', 'pay', 'checkout', 2]],
+    },
+    lankara: {
+      title: 'LANKARA', summary: 'A Next.js App Router site that reads and writes through Supabase: auth, a Postgres database protected by Row Level Security, and storage for listing photos.',
+      nodes: [
+        { id: 'trav', x: 105, y: 170, t: 'Traveller', s: 'Browser', i: 'g:user' },
+        { id: 'admin', x: 105, y: 370, t: 'Admin', s: '/admin dashboard', i: 'g:shield' },
+        { id: 'next', x: 420, y: 270, t: 'Next.js 16', s: 'App Router · RSC', i: 'nextjs' },
+        { id: 'auth', x: 800, y: 110, t: 'Supabase Auth', s: 'Email confirmation', i: 'supabase' },
+        { id: 'db', x: 800, y: 270, t: 'PostgreSQL', s: 'RLS · bookings', i: 'postgresql' },
+        { id: 'store', x: 800, y: 430, t: 'Storage', s: 'Listing photos', i: 'supabase' },
+      ],
+      edges: [['trav', 'next', 'HTTPS', 2], ['admin', 'next', 'HTTPS', 2], ['next', 'auth', 'session', 2], ['next', 'db', 'RLS queries', 2], ['next', 'store', 'uploads', 1]],
+    },
+    monsoon: {
+      title: 'Monsoon Ridge', summary: 'React app on Firebase Hosting with Firebase Auth, an Express API on Render that uses Firestore transactions, Cloudinary for images and Brevo for email.',
+      nodes: [
+        { id: 'guest', x: 95, y: 170, t: 'Guest', s: 'Booking site', i: 'g:user' },
+        { id: 'staff', x: 95, y: 360, t: 'Front desk', s: 'Staff dashboard', i: 'g:users' },
+        { id: 'web', x: 305, y: 265, t: 'React + Vite', s: 'Firebase Hosting', i: 'react' },
+        { id: 'auth', x: 590, y: 85, t: 'Firebase Auth', s: 'Email · Google', i: 'firebase' },
+        { id: 'api', x: 590, y: 265, t: 'Express API', s: 'Node.js · Render', i: 'express' },
+        { id: 'tests', x: 590, y: 445, t: 'Playwright', s: 'E2E + API tests', i: 'playwright' },
+        { id: 'db', x: 860, y: 140, t: 'Firestore', s: 'Transactions', i: 'firebase' },
+        { id: 'img', x: 860, y: 290, t: 'Cloudinary', s: 'Room images', i: 'cloudinary' },
+        { id: 'mail', x: 860, y: 440, t: 'Brevo', s: 'Emails · invoices', i: 'brevo' },
+      ],
+      edges: [['guest', 'web', 'HTTPS', 2], ['staff', 'web', 'HTTPS', 2], ['web', 'auth', 'sign-in', 2], ['web', 'api', 'REST', 2], ['api', 'db', 'pricing · bookings', 2], ['api', 'img', 'images', 1], ['api', 'mail', 'email', 1], ['tests', 'api', 'CI', 0]],
+    },
+    tracemind: {
+      title: 'TraceMind AI', summary: 'A local-first pipeline: logs are streamed, correlated into an attack lifecycle, scored for anomalies, graphed, and explored in Streamlit with hashed reports.',
+      nodes: [
+        { id: 'logs', x: 115, y: 130, t: 'Log sources', s: 'auth · net · DNS', i: 'g:file' },
+        { id: 'parse', x: 115, y: 390, t: 'Stream parsers', s: 'Pandas · 8 GB RAM', i: 'pandas' },
+        { id: 'corr', x: 385, y: 260, t: 'Correlation', s: 'Attack lifecycle', i: 'python' },
+        { id: 'ml', x: 640, y: 120, t: 'Isolation Forest', s: 'Anomaly triage', i: 'scikitlearn' },
+        { id: 'graph', x: 640, y: 400, t: 'Entity graph', s: 'NetworkX · Plotly', i: 'plotly' },
+        { id: 'ui', x: 885, y: 230, t: 'Streamlit UI', s: 'Investigation', i: 'streamlit' },
+        { id: 'rep', x: 885, y: 430, t: 'Reports', s: 'SHA-256 · PDF/JSON', i: 'g:shield' },
+      ],
+      edges: [['logs', 'parse', 'stream', 1], ['parse', 'corr', 'events', 1], ['corr', 'ml', 'features', 1], ['corr', 'graph', 'entities', 1], ['ml', 'ui', 'scores', 1], ['graph', 'ui', 'graph', 1], ['ui', 'rep', 'export', 1]],
+    },
+    expensewise: {
+      title: 'ExpenseWise', summary: 'A Flutter client calling a FastAPI backend that validates input with Pydantic, hashes passwords with Argon2id, issues short-lived JWTs and isolates each user\'s data.',
+      nodes: [
+        { id: 'app', x: 120, y: 260, t: 'Flutter app', s: 'Mobile & web', i: 'flutter' },
+        { id: 'api', x: 430, y: 260, t: 'FastAPI', s: 'Pydantic validation', i: 'fastapi' },
+        { id: 'auth', x: 430, y: 90, t: 'Auth layer', s: 'Argon2id · JWT', i: 'g:shield' },
+        { id: 'orm', x: 700, y: 260, t: 'SQLAlchemy', s: 'Per-user isolation', i: 'python' },
+        { id: 'db', x: 900, y: 260, t: 'Database', s: 'Transactions', i: 'g:db' },
+        { id: 'tests', x: 430, y: 430, t: 'Pytest', s: '23 security tests', i: 'pytest' },
+      ],
+      edges: [['app', 'api', 'REST + JWT', 2], ['api', 'auth', 'verify', 2], ['api', 'orm', 'queries', 2], ['orm', 'db', 'SQL', 2], ['tests', 'api', 'tests', 0]],
+    },
+  };
+
+  const GLYPH = {
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+    phone: '<rect x="6.5" y="2" width="11" height="20" rx="2.5"/><path d="M11 18h2"/>',
+    card: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6 15h4"/>',
+    mail: '<rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="m3 6.5 9 7 9-7"/>',
+    shield: '<path d="M12 2.5 4.5 5.5v6c0 4.6 3.2 8.6 7.5 10 4.3-1.4 7.5-5.4 7.5-10v-6L12 2.5z"/><path d="m9 12 2 2 4-4"/>',
+    file: '<path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z"/><path d="M14 2.5V8h5.5M8 13h8M8 17h5"/>',
+    db: '<ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v13c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-13M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>',
+  };
+  const MONO = ['express', 'nextjs', 'prisma', 'render', 'vercel', 'pandas', 'socketio'];
+
+  const el = (tag, attrs, parent) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+
+  // point where the line from a node's centre towards (tx,ty) leaves its box
+  function exitPoint(n, tx, ty) {
+    const dx = tx - n.x, dy = ty - n.y;
+    const sx = ((n.w || NW) / 2) / Math.abs(dx || 1e-6), sy = (NH / 2) / Math.abs(dy || 1e-6);
+    const s = Math.min(sx, sy);
+    return [n.x + dx * s, n.y + dy * s, sx < sy ? 'h' : 'v'];
+  }
+
+  function render(key) {
+    const d = ARCH[key];
+    const svg = modal.querySelector('.arch-svg');
+    svg.innerHTML = '';
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const byId = Object.fromEntries(d.nodes.map(n => [n.id, n]));
+    const gEdges = el('g', { class: 'a-edges' }, svg);
+    const gPk = el('g', { class: 'a-packets' }, svg);
+    const gLbl = el('g', { class: 'a-labels' }, svg);
+    const gNodes = el('g', { class: 'a-nodes' }, svg);
+
+    d.nodes.forEach(n => {
+      const g = el('g', { class: 'a-node', 'data-id': n.id, transform: `translate(${n.x - NW / 2},${n.y - NH / 2})`, tabindex: 0 }, gNodes);
+      el('rect', { width: NW, height: NH, rx: 14, class: 'a-box' }, g);
+      el('rect', { x: 12, y: 15, width: 32, height: 32, rx: 9, class: 'a-ico-bg' }, g);
+      if (n.i.startsWith('g:')) {
+        const ic = el('g', { class: 'a-glyph', transform: 'translate(18,21) scale(.83)' }, g);
+        ic.innerHTML = GLYPH[n.i.slice(2)];
+      } else {
+        el('image', { href: `assets/logos/${n.i}.svg`, x: 18, y: 21, width: 20, height: 20, class: MONO.includes(n.i) ? 'mono' : '' }, g);
+      }
+      const t1 = el('text', { x: 54, y: 28, class: 'a-title' }, g); t1.textContent = n.t;
+      const t2 = el('text', { x: 54, y: 45, class: 'a-sub' }, g); t2.textContent = n.s;
+      let tw = 0;
+      try { tw = Math.max(t1.getComputedTextLength(), t2.getComputedTextLength()); } catch (e) {}
+      n.w = Math.max(NW, Math.ceil(tw) + 54 + 16);
+      g.setAttribute('transform', `translate(${n.x - n.w / 2},${n.y - NH / 2})`);
+      g.querySelector('.a-box').setAttribute('width', n.w);
+      const on = () => highlight(svg, n.id), off = () => highlight(svg, null);
+      g.addEventListener('mouseenter', on); g.addEventListener('mouseleave', off);
+      g.addEventListener('focus', on); g.addEventListener('blur', off);
+    });
+
+    d.edges.forEach(([a, b, label, mode, bend], i) => {
+      const A = byId[a], B = byId[b];
+      const [x1, y1, o1] = exitPoint(A, B.x, B.y);
+      const [x2, y2, o2] = exitPoint(B, A.x, A.y);
+      let c1x, c1y, c2x, c2y;
+      const k = .5;
+      if (o1 === 'h') { c1x = x1 + (x2 - x1) * k; c1y = y1; } else { c1x = x1; c1y = y1 + (y2 - y1) * k; }
+      if (o2 === 'h') { c2x = x2 - (x2 - x1) * k; c2y = y2; } else { c2x = x2; c2y = y2 - (y2 - y1) * k; }
+      if (bend === 'low') { c1y += 70; c2y += 70; }
+      const id = `ae-${key}-${i}`;
+      const dash = mode === 0;
+      el('path', { id, d: `M${x1},${y1} C${c1x},${c1y} ${c2x},${c2y} ${x2},${y2}`, class: 'a-edge' + (dash ? ' dash' : ''), 'data-a': a, 'data-b': b }, gEdges);
+
+      // label at the bezier midpoint
+      const mx = .125 * x1 + .375 * c1x + .375 * c2x + .125 * x2;
+      const my = .125 * y1 + .375 * c1y + .375 * c2y + .125 * y2;
+      const lg = el('g', { class: 'a-label', 'data-a': a, 'data-b': b, transform: `translate(${mx},${my})` }, gLbl);
+      const tw = label.length * 6.6 + 16;
+      el('rect', { x: -tw / 2, y: -10, width: tw, height: 20, rx: 10 }, lg);
+      el('text', { x: 0, y: .5 }, lg).textContent = label;
+
+      if (reduce) return;
+      const dirs = mode === 2 ? [false, true] : [false];
+      dirs.forEach((back, j) => {
+        const p = el('g', { class: 'a-pk' + (back ? ' back' : '') + (dash ? ' slow' : '') }, gPk);
+        el('circle', { r: 6.5, class: 'a-pk-glow' }, p);
+        el('circle', { r: 3, class: 'a-pk-core' }, p);
+        const dur = (dash ? 4.2 : 2.2) + (i % 3) * .35;
+        const anim = el('animateMotion', {
+          dur: dur + 's', begin: (j * dur / 2 + i * .27).toFixed(2) + 's', repeatCount: 'indefinite',
+          keyPoints: back ? '1;0' : '0;1', keyTimes: '0;1', calcMode: 'spline', keySplines: '.45 0 .55 1',
+        }, p);
+        const mp = el('mpath', {}, anim);
+        mp.setAttribute('href', '#' + id);
+        mp.setAttributeNS('http://www.w3.org/1999/xlink', 'href', '#' + id);
+      });
+    });
+
+    modal.querySelector('.arch-title').textContent = d.title;
+    modal.querySelector('.arch-summary').textContent = d.summary;
+  }
+
+  function highlight(svg, id) {
+    svg.classList.toggle('focus', !!id);
+    svg.querySelectorAll('[data-a]').forEach(e => e.classList.toggle('hl', !!id && (e.dataset.a === id || e.dataset.b === id)));
+    svg.querySelectorAll('.a-node').forEach(n => {
+      const linked = id && (n.dataset.id === id || svg.querySelector(`.a-edge.hl[data-a="${n.dataset.id}"], .a-edge.hl[data-b="${n.dataset.id}"]`));
+      n.classList.toggle('hl', !!linked);
+    });
+  }
+
+  let lastBtn = null;
+  document.querySelectorAll('[data-arch]').forEach(btn => btn.addEventListener('click', e => {
+    e.preventDefault();
+    lastBtn = btn;
+    modal.showModal();
+    render(btn.dataset.arch);
+    document.documentElement.classList.add('modal-open');
+  }));
+  const close = () => modal.close();
+  modal.querySelector('.arch-close').addEventListener('click', close);
+  modal.addEventListener('click', e => { if (e.target === modal) close(); }); // backdrop
+  modal.addEventListener('close', () => {
+    document.documentElement.classList.remove('modal-open');
+    if (lastBtn) lastBtn.focus();
+  });
+})();
+
+// ===== Copy email on click, with a toast =====
+(function copyEmail() {
+  const toast = document.getElementById('toast');
+  if (!toast) return;
+  const msg = toast.querySelector('.toast-msg');
+  let timer;
+  const show = (text, ok) => {
+    msg.textContent = text;
+    toast.classList.toggle('err', !ok);
+    toast.classList.add('show');
+    clearTimeout(timer);
+    timer = setTimeout(() => toast.classList.remove('show'), 4000);
+  };
+  const copy = text => {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise((res, rej) => {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0';
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand('copy'); ta.remove();
+      ok ? res() : rej();
+    });
+  };
+  document.querySelectorAll('a[href^="mailto:"]:not([data-mail-direct])').forEach(a => a.addEventListener('click', e => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const email = a.getAttribute('href').slice(7).split('?')[0];
+    e.preventDefault();
+    copy(email).then(() => show(`Email copied: ${email}`, true)).catch(() => { window.location.href = a.href; });
+  }));
+})();
+
+// ===== Live GitHub activity =====
+(function githubActivity() {
+  const heat = document.getElementById('ghHeat');
+  if (!heat) return;
+  const USER = 'Sulana-UX';
+  const LANG = { TypeScript: '#3178c6', JavaScript: '#f1e05a', Python: '#3572a5', Dart: '#00b4ab', CSS: '#663399', HTML: '#e34c26', Java: '#b07219' };
+  const fail = () => { document.getElementById('ghError').hidden = false; };
+
+  // cache for 30 minutes so reloads don't use up GitHub's rate limit
+  async function getJSON(url, key) {
+    try {
+      const c = JSON.parse(sessionStorage.getItem(key) || 'null');
+      if (c && Date.now() - c.t < 30 * 60 * 1000) return c.d;
+    } catch (e) {}
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    try { sessionStorage.setItem(key, JSON.stringify({ t: Date.now(), d })); } catch (e) {}
+    return d;
+  }
+  const ago = iso => {
+    const s = (Date.now() - new Date(iso)) / 1000;
+    const u = [[31536000, 'year'], [2592000, 'month'], [604800, 'week'], [86400, 'day'], [3600, 'hour'], [60, 'minute']];
+    for (const [n, w] of u) if (s >= n) { const v = Math.floor(s / n); return `${v} ${w}${v > 1 ? 's' : ''} ago`; }
+    return 'just now';
+  };
+  const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const fmtDate = d => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  function drawCalendar(data) {
+    const days = data.contributions;
+    const frag = document.createDocumentFragment();
+    const pad = new Date(days[0].date + 'T00:00:00').getDay(); // start column on Sunday
+    for (let i = 0; i < pad; i++) { const e = document.createElement('i'); e.style.visibility = 'hidden'; frag.appendChild(e); }
+    days.forEach((d, i) => {
+      const e = document.createElement('i');
+      if (d.level) e.className = 'l' + d.level;
+      e.title = `${d.count} contribution${d.count === 1 ? '' : 's'} on ${fmtDate(d.date)}`;
+      e.style.transitionDelay = (Math.floor((i + pad) / 7) * 12) + 'ms';
+      frag.appendChild(e);
+    });
+    heat.appendChild(frag);
+    const weeks = Math.ceil((days.length + pad) / 7);
+    heat.parentElement.style.setProperty('--weeks', weeks);
+    const months = document.getElementById('ghMonths');
+    let last = -1;
+    for (let w = 0; w < weeks; w++) {
+      const d = days[Math.max(0, w * 7 - pad)];
+      const m = new Date(d.date + 'T00:00:00').getMonth();
+      if (m !== last && w < weeks - 2) {
+        const sp = document.createElement('span');
+        sp.style.gridColumn = (w + 1) + ' / span 3';
+        sp.textContent = new Date(d.date + 'T00:00:00').toLocaleDateString('en-GB', { month: 'short' });
+        if (last !== -1 || w === 0) months.appendChild(sp);
+        last = m;
+      }
+    }
+    const wrap = heat.closest('.gh-heat-wrap'); wrap.scrollLeft = wrap.scrollWidth; // newest weeks visible on small screens
+
+    const total = days.reduce((a, d) => a + d.count, 0);
+    let streak = 0;
+    for (let i = days.length - 1; i >= 0; i--) {
+      if (days[i].count > 0) streak++;
+      else if (i === days.length - 1) continue; // today may not have activity yet
+      else break;
+    }
+    const month = days.slice(-30).reduce((a, d) => a + d.count, 0);
+    const best = days.reduce((a, d) => (d.count > a.count ? d : a), days[0]);
+    document.getElementById('ghTotal').textContent = total;
+    document.getElementById('ghStreak').textContent = streak;
+    document.getElementById('ghMonth').textContent = month;
+    if (best.count) document.getElementById('ghBusiest').textContent = `Busiest day: ${fmtDate(best.date)} (${best.count})`;
+
+    const reveal = () => requestAnimationFrame(() => requestAnimationFrame(() => heat.classList.add('in')));
+    const r = heat.getBoundingClientRect();
+    if (r.top < innerHeight && r.bottom > 0) reveal();
+    else {
+      const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { reveal(); io.disconnect(); } }));
+      io.observe(heat);
+    }
+  }
+
+  function drawLangs(repos) {
+    const count = {};
+    repos.filter(r => !r.fork && r.language).forEach(r => { count[r.language] = (count[r.language] || 0) + 1; });
+    const total = Object.values(count).reduce((a, b) => a + b, 0);
+    if (!total) return;
+    const top = Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const bar = document.getElementById('ghBar');
+    bar.innerHTML = top.map(([l]) => `<span style="background:${LANG[l] || '#8b98ad'}" title="${esc(l)}"></span>`).join('');
+    document.getElementById('ghLangList').innerHTML = top.map(([l, n]) =>
+      `<li><i style="background:${LANG[l] || '#8b98ad'}"></i>${esc(l)}<b>${Math.round(n / total * 100)}%</b></li>`).join('');
+    document.getElementById('ghLangs').hidden = false;
+    requestAnimationFrame(() => requestAnimationFrame(() =>
+      [...bar.children].forEach((s, i) => { s.style.width = (top[i][1] / total * 100) + '%'; })));
+  }
+
+  function drawRepos(repos) {
+    drawLangs(repos);
+    const list = document.getElementById('ghRepos');
+    list.innerHTML = repos.filter(r => !r.fork).slice(0, 4).map(r => `
+      <li><a href="${esc(r.html_url)}" target="_blank" rel="noopener">
+        <div class="gh-repo-top"><span class="gh-repo-name">${esc(r.name)}</span><span class="gh-when">${ago(r.pushed_at)}</span></div>
+        <p class="gh-desc">${esc(r.description || 'No description')}</p>
+        <div class="gh-meta">
+          ${r.language ? `<span class="gh-lang"><i style="background:${LANG[r.language] || '#8b98ad'}"></i>${esc(r.language)}</span>` : ''}
+          <span>★ ${r.stargazers_count}</span>
+        </div>
+      </a></li>`).join('');
+  }
+
+  let started = false;
+  const start = () => {
+    if (started) return; started = true;
+    getJSON(`https://github-contributions-api.jogruber.de/v4/${USER}?y=last`, 'gh-cal').then(drawCalendar).catch(() => { heat.closest('.gh-cal').hidden = true; fail(); });
+    getJSON(`https://api.github.com/users/${USER}/repos?sort=pushed&per_page=50`, 'gh-repos2').then(drawRepos).catch(() => { document.querySelector('.gh-repos').hidden = true; fail(); });
+  };
+  // fetch only when the section gets close to the screen
+  const sec = document.getElementById('activity');
+  new IntersectionObserver((es, o) => es.forEach(en => { if (en.isIntersecting) { start(); o.disconnect(); } }), { rootMargin: '600px 0px' }).observe(sec);
+})();
+
 // ===== Contact: canvas particle network (dots + connecting lines) =====
 (function contactCanvas() {
   const canvas = document.getElementById('contactCanvas');
