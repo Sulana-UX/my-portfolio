@@ -1,541 +1,506 @@
-const hasGsap = !!(window.gsap && window.ScrollTrigger);
-const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const finePointer = window.matchMedia('(pointer: fine)').matches;
+// ===== Hero: circuit traces with light pulses travelling along them + mouse parallax =====
+(function heroCircuit() {
+  const svg = document.getElementById('circuit');
+  const hero = document.getElementById('home');
+  if (!svg || !hero) return;
+  const NS = 'http://www.w3.org/2000/svg';
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const el = (tag, attrs, parent = svg) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    parent.appendChild(e); return e;
+  };
 
-/* ---------- mini mail composer (opens on the same page) ----------
-   Messages are delivered by FormSubmit (formsubmit.co). The very first message
-   triggers a one-time activation email to the address below — click the link in it. */
-const MAIL_TO = 'sulanav02@gmail.com';
-const composer = document.getElementById('composer');
-const cForm = document.getElementById('composerForm');
-const cStatus = document.getElementById('composerStatus');
-const cSend = document.getElementById('composerSend');
-const cDone = document.getElementById('composerDone');
-let lastTrigger = null;
+  // PCB-style traces: run in from the edge, bend 45°, run toward the portrait
+  const CX = 720, traces = [];
+  function trace(side, y0, i) {
+    const s = side; // -1 left, 1 right
+    const xEdge = s < 0 ? -10 : 1450;
+    const x1 = CX + s * (520 - rnd() * 160);          // first bend
+    const y1 = 250 + rnd() * 520;                    // target height near portrait
+    const dy = y1 - y0;
+    const x2 = x1 - s * Math.abs(dy);               // after the 45° run
+    const xEnd = CX + s * (150 + rnd() * 120);       // stop behind the portrait
+    const pts = [[xEdge, y0], [x1, y0], [x2, y1]];
+    if ((s < 0 && x2 < xEnd) || (s > 0 && x2 > xEnd)) pts.push([xEnd, y1]);
+    return pts;
+  }
+  const g = el('g', { class: 'traces' });
+  const N = 9;
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < N; i++) {
+      const y0 = 120 + (i / (N - 1)) * 700 + (rnd() - .5) * 40;
+      const pts = trace(side, y0, i);
+      const id = `tr${side < 0 ? 'l' : 'r'}${i}`;
+      const d = 'M' + pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' L');
+      el('path', { id, d, class: 'trace' + (i % 3 === 0 ? ' lit' : '') }, g);
+      const end = pts[pts.length - 1];
+      el('circle', { cx: end[0], cy: end[1], r: 3.5, class: 'pad' }, g);
+      // a small via on the first bend
+      el('circle', { cx: pts[1][0], cy: pts[1][1], r: 2, class: 'pad' }, g);
+      traces.push(id);
+    }
+  }
+  // pulses
+  if (!reduce) {
+    traces.forEach((id, i) => {
+      if (i % 4 === 3) return; // not every trace at once
+      const p = el('g', {});
+      el('circle', { r: 7, class: 'pulse-glow' }, p);
+      el('circle', { r: 2.2, class: 'pulse-core' }, p);
+      const dur = 2.6 + rnd() * 2.6;
+      const anim = el('animateMotion', {
+        dur: dur + 's', begin: (rnd() * 4).toFixed(2) + 's', repeatCount: 'indefinite',
+        keyPoints: '0;1', keyTimes: '0;1', calcMode: 'spline', keySplines: '.5 0 .5 1',
+      }, p);
+      const mp = el('mpath', {}, anim);
+      mp.setAttribute('href', '#' + id);
+      mp.setAttributeNS('http://www.w3.org/1999/xlink', 'href', '#' + id);
+    });
+  }
 
-function openComposer(e) {
-  e.preventDefault();
-  lastTrigger = e.currentTarget;
-  composer.hidden = false;
-  requestAnimationFrame(() => composer.classList.add('open'));
-  setTimeout(() => cForm.name.focus({ preventScroll: true }), 250);
-}
-function closeComposer() {
-  composer.classList.remove('open');
-  setTimeout(() => {
-    composer.hidden = true;
-    cForm.hidden = false; cDone.hidden = true; cStatus.textContent = '';
-  }, 300);
-  if (lastTrigger) lastTrigger.focus({ preventScroll: true });
-}
-document.querySelectorAll('a[data-email]').forEach((a) => a.addEventListener('click', openComposer));
-document.getElementById('composerClose').addEventListener('click', closeComposer);
-document.getElementById('composerAgain').addEventListener('click', closeComposer);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !composer.hidden) closeComposer(); });
+  // mouse parallax: name, portrait and circuit move at different depths
+  if (reduce || !window.matchMedia('(pointer: fine)').matches) return;
+  const words = hero.querySelectorAll('.hero-word .w');
+  const person = hero.querySelector('.hero-person');
+  let tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
+  hero.addEventListener('mousemove', e => {
+    const r = hero.getBoundingClientRect();
+    tx = (e.clientX - r.left) / r.width - .5;
+    ty = (e.clientY - r.top) / r.height - .5;
+    if (!raf) raf = requestAnimationFrame(tick);
+  });
+  hero.addEventListener('mouseleave', () => { tx = ty = 0; if (!raf) raf = requestAnimationFrame(tick); });
+  function tick() {
+    cx += (tx - cx) * .08; cy += (ty - cy) * .08;
+    words.forEach(w => (w.style.transform = `translate(${-cx * 28}px, ${-cy * 14}px)`));
+    person.style.translate = `${cx * 16}px ${cy * 6}px`;
+    svg.style.transform = `translate(${-cx * 12}px, ${-cy * 10}px) scale(1.02)`;
+    raf = Math.abs(tx - cx) + Math.abs(ty - cy) > .001 ? requestAnimationFrame(tick) : 0;
+  }
+})();
 
-cForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  if (!cForm.checkValidity()) {
-    cStatus.textContent = 'Please add your name, a valid email and a message.';
-    cForm.querySelector(':invalid').focus();
+// ===== Services bento: small live visuals =====
+(function bento() {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let seed = 5;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const onView = (el, fn) => el && new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); fn(); } }, { threshold: .35 }).observe(el);
+
+  // seat map: 7 rows x 14 cols with an aisle; seats get picked one by one
+  const map = document.getElementById('seatMap');
+  const count = document.getElementById('seatCount');
+  if (map) {
+    const seats = [];
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 14; c++) {
+      const i = document.createElement('i');
+      if (c === 3 || c === 10) i.className = 'gap';
+      else {
+        if (r >= 5) i.classList.add('vip');
+        if (rnd() < .3) i.classList.add('taken');
+        else seats.push(i);
+      }
+      map.appendChild(i);
+    }
+    const sel = [];
+    const pick = () => {
+      if (sel.length >= 4) sel.shift().classList.remove('sel');
+      const free = seats.filter(s => !s.classList.contains('sel'));
+      const s = free[Math.floor(Math.random() * free.length)];
+      s.classList.add('sel'); sel.push(s);
+      count.textContent = sel.length;
+    };
+    pick(); pick();
+    if (!reduce) onView(map, () => setInterval(pick, 1600));
+  }
+
+  // terminal: lines appear one by one, then loop
+  const term = document.getElementById('term');
+  if (term) {
+    const lines = [...term.children];
+    term.classList.add('js');
+    const run = () => {
+      lines.forEach(l => l.classList.remove('on'));
+      lines.forEach((l, i) => setTimeout(() => l.classList.add('on'), 300 + i * (i === lines.length - 1 ? 650 : 520)));
+    };
+    if (reduce) lines.forEach(l => l.classList.add('on'));
+    else onView(term, () => { run(); setInterval(run, 7000); });
+  }
+
+  // table: highlight rows in turn
+  const rows = document.querySelectorAll('.table .tr:not(.th)');
+  if (rows.length && !reduce) {
+    let k = 0;
+    onView(rows[0], () => setInterval(() => {
+      rows.forEach(r => r.classList.remove('hl'));
+      rows[k++ % rows.length].classList.add('hl');
+    }, 1400));
+  }
+
+  // scatter: two clusters + three anomalies with pulsing rings
+  const sc = document.getElementById('scatter');
+  if (sc) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const add = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); sc.appendChild(e); return e; };
+    add('line', { x1: 10, y1: 140, x2: 315, y2: 140, class: 'axis' });
+    add('line', { x1: 10, y1: 10, x2: 10, y2: 140, class: 'axis' });
+    const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
+    [[100, 92, 62, 34, ''], [215, 66, 60, 30, 'c2']].forEach(([cx, cy, sx, sy, cls]) => {
+      for (let i = 0; i < 30; i++) add('circle', { cx: (cx + gauss() * sx).toFixed(1), cy: (cy + gauss() * sy).toFixed(1), r: 3, class: 'pt ' + cls });
+    });
+    [[285, 22], [40, 26], [258, 128]].forEach(([x, y], i) => {
+      add('circle', { cx: x, cy: y, r: 6, class: 'ring', style: `animation-delay:${i * .6}s` });
+      add('circle', { cx: x, cy: y, r: 3.6, class: 'anom' });
+    });
+  }
+})();
+
+// ===== Project videos: play only while on screen =====
+(function projectVideos() {
+  const vids = document.querySelectorAll('.proj-video');
+  if (!vids.length) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    vids.forEach(v => { v.controls = true; v.preload = 'metadata'; });
     return;
   }
-  const data = Object.fromEntries(new FormData(cForm));
-  if (data._honey) return;                       // bot
-  cSend.disabled = true;
-  cStatus.textContent = 'Sending…';
-  try {
-    const res = await fetch(`https://formsubmit.co/ajax/${MAIL_TO}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ ...data, _replyto: data.email, _template: 'table', _captcha: 'false' }),
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok || String(json.success) === 'false') throw new Error(json.message || 'failed');
-    cForm.reset();
-    cStatus.textContent = '';
-    cForm.hidden = true; cDone.hidden = false;
-  } catch (err) {
-    cStatus.innerHTML = `Couldn't send right now. Please email me at <a href="mailto:${MAIL_TO}">${MAIL_TO}</a>.`;
-  } finally {
-    cSend.disabled = false;
-  }
-});
+  const io = new IntersectionObserver(entries => entries.forEach(e => {
+    const v = e.target;
+    if (e.isIntersecting) { if (v.preload === 'none') v.preload = 'auto'; v.play().catch(() => {}); }
+    else v.pause();
+  }), { threshold: .25 });
+  vids.forEach(v => io.observe(v));
+})();
 
-/* ---------- project galleries + full-screen viewer ---------- */
-document.querySelectorAll('.project').forEach((card) => {
-  const main = card.querySelector('.p-main');
-  const count = card.querySelector('.p-count');
-  const thumbs = [...card.querySelectorAll('.p-thumb')];
-  const total = String(thumbs.length).padStart(2, '0');
-  card._show = (i) => {
-    const t = thumbs[i];
-    if (!t || t.classList.contains('on')) return;
-    thumbs.forEach((x) => x.classList.toggle('on', x === t));
-    main.classList.add('swap');
-    const img = new Image();
-    img.onload = () => { main.src = t.dataset.src; main.classList.remove('swap'); };
-    img.src = t.dataset.src;
-    count.textContent = `${String(i + 1).padStart(2, '0')} / ${total}`;
-  };
-  thumbs.forEach((t, i) => t.addEventListener('click', () => card._show(i)));
-  card.querySelector('.p-expand').addEventListener('click', () => openLightbox(card, thumbs.findIndex((t) => t.classList.contains('on'))));
-  main.style.cursor = 'zoom-in';
-  main.addEventListener('click', () => openLightbox(card, thumbs.findIndex((t) => t.classList.contains('on'))));
-});
+// ===== Contact: canvas particle network (dots + connecting lines) =====
+(function contactCanvas() {
+  const canvas = document.getElementById('contactCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let w, h, dpr, pts = [], mouse = { x: -999, y: -999 }, running = false;
 
-const lb = document.getElementById('lightbox');
-const lbImg = document.getElementById('lbImg');
-const lbCount = document.getElementById('lbCount');
-let lbCard = null, lbIndex = 0, lbOpener = null;
-function lbSrcs() { return [...lbCard.querySelectorAll('.p-thumb')].map((t) => t.dataset.src); }
-function lbRender() {
-  const srcs = lbSrcs();
-  lbIndex = (lbIndex + srcs.length) % srcs.length;
-  lbImg.src = srcs[lbIndex];
-  lbImg.alt = lbCard.querySelectorAll('.p-thumb')[lbIndex].getAttribute('aria-label').replace(/^Show /, '');
-  lbCount.textContent = `${lbIndex + 1} / ${srcs.length}`;
-  lbCard._show(lbIndex);
-}
-function openLightbox(card, i) {
-  lbCard = card; lbIndex = i; lbOpener = document.activeElement;
-  lbRender();
-  lb.hidden = false;
-  requestAnimationFrame(() => lb.classList.add('open'));
-  document.documentElement.style.overflow = 'hidden';
-  document.getElementById('lbClose').focus({ preventScroll: true });
-}
-function closeLightbox() {
-  lb.classList.remove('open');
-  document.documentElement.style.overflow = '';
-  setTimeout(() => { lb.hidden = true; }, 300);
-  if (lbOpener) lbOpener.focus({ preventScroll: true });
-}
-document.getElementById('lbClose').addEventListener('click', closeLightbox);
-document.getElementById('lbPrev').addEventListener('click', () => { lbIndex--; lbRender(); });
-document.getElementById('lbNext').addEventListener('click', () => { lbIndex++; lbRender(); });
-lb.addEventListener('click', (e) => { if (e.target === lb) closeLightbox(); });
-document.addEventListener('keydown', (e) => {
-  if (lb.hidden) return;
-  if (e.key === 'Escape') closeLightbox();
-  if (e.key === 'ArrowLeft') { lbIndex--; lbRender(); }
-  if (e.key === 'ArrowRight') { lbIndex++; lbRender(); }
-});
-
-/* ---------- split text helpers ---------- */
-document.querySelectorAll('.name .word').forEach((w) => {
-  w.innerHTML = [...w.textContent].map((c) => `<span class="ch">${c}</span>`).join('');
-});
-const statement = document.getElementById('statement');
-statement.innerHTML = statement.textContent.trim().split(/\s+/)
-  .map((w) => `<span class="w">${w}</span>`).join(' ');
-
-/* ---------- make the big name fill the screen width ---------- */
-const hero = document.getElementById('home');
-const nameEl = document.querySelector('.name-fill');
-function fitName() {
-  hero.style.setProperty('--name-size', '100px');
-  nameEl.style.display = 'inline-block';           // shrink-wrap to measure the real text width
-  const ratio = (window.innerWidth * 0.94) / nameEl.offsetWidth;
-  nameEl.style.display = '';
-  hero.style.setProperty('--name-size', `${100 * ratio}px`);
-}
-fitName();
-addEventListener('resize', fitName);
-
-/* ---------- no GSAP (offline)? show everything plainly ---------- */
-if (!hasGsap || reduceMotion) {
-  document.getElementById('loader').remove();
-  document.querySelectorAll('.statement .w').forEach((w) => (w.style.opacity = 1));
-  document.fonts && document.fonts.ready.then(fitName);
-} else {
-  gsap.registerPlugin(ScrollTrigger);
-  initAnimations();
-}
-
-function initAnimations() {
-  /* hide hero pieces until the loader leaves */
-  gsap.set('.name .ch', { yPercent: 110 });
-  gsap.set('.photo img', { yPercent: 35, opacity: 0 });
-  gsap.set('.nav > *, .hero-meta > *', { y: 24, opacity: 0 });
-
-  const counter = { v: 0 };
-  const countEl = document.getElementById('loaderCount');
-  const ready = Promise.all([
-    document.fonts ? document.fonts.ready : Promise.resolve(),
-    new Promise((r) => {
-      const img = document.querySelector('.photo img');
-      img.complete ? r() : (img.onload = img.onerror = r);
-    }),
-  ]);
-
-  gsap.timeline()
-    .to(counter, {
-      v: 100, duration: 1.6, ease: 'power2.inOut',
-      onUpdate: () => (countEl.textContent = Math.round(counter.v)),
-    })
-    .add(() => ready.then(() => { fitName(); intro(); }));
-
-  function intro() {
-    gsap.timeline()
-      .to('#loader', { yPercent: -100, duration: 1, ease: 'expo.inOut' })
-      .to('.name .ch', { yPercent: 0, duration: 1.2, ease: 'expo.out', stagger: 0.045 }, '-=0.45')
-      .to('.photo img', { yPercent: 0, opacity: 1, duration: 1.5, ease: 'expo.out' }, '-=1.1')
-      .to('.nav > *, .hero-meta > *', { y: 0, opacity: 1, duration: 0.9, ease: 'power3.out', stagger: 0.07 }, '-=1.1')
-      .add(() => document.getElementById('loader').remove());
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = canvas.clientWidth; h = canvas.clientHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const count = Math.round((w * h) / 9000);
+    pts = Array.from({ length: count }, () => ({
+      x: Math.random() * w, y: Math.random() * h,
+      vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4,
+    }));
   }
 
-  /* ---------- mouse parallax: name & photo move in opposite directions ---------- */
-  if (finePointer) {
-    const nameX = gsap.quickTo('.name', 'x', { duration: 1, ease: 'power3' });
-    const nameY = gsap.quickTo('.name', 'y', { duration: 1, ease: 'power3' });
-    const photoX = gsap.quickTo('#photo', 'x', { duration: 1.2, ease: 'power3' });
-    hero.addEventListener('mousemove', (e) => {
-      const nx = e.clientX / innerWidth - 0.5;
-      const ny = e.clientY / innerHeight - 0.5;
-      nameX(nx * -40); nameY(ny * -20);
-      photoX(nx * 25);
-    });
-    hero.addEventListener('mouseleave', () => { nameX(0); nameY(0); photoX(0); });
-  }
-
-  /* ---------- nav gets a frosted background after leaving the top ---------- */
-  ScrollTrigger.create({
-    start: 80,
-    onToggle: (self) => document.querySelector('.nav').classList.toggle('scrolled', self.isActive),
-  });
-
-  /* ---------- scroll: hero depth parallax ---------- */
-  gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true } })
-    .to('.name-wrap', { yPercent: 60, scale: 0.9, ease: 'none' }, 0)
-    .to('#photo', { yPercent: 12, scale: 1.08, ease: 'none' }, 0)
-    .to('.hero-meta', { opacity: 0, y: -40, ease: 'none' }, 0);
-
-  /* ---------- marquee: direction follows scroll ---------- */
-  const marquee = gsap.timeline({ repeat: -1 })
-    .to('#marquee', { xPercent: -50, duration: 30, ease: 'none' }, 0)
-    .fromTo('#marquee2', { xPercent: -50 }, { xPercent: 0, duration: 30, ease: 'none' }, 0);
-  ScrollTrigger.create({
-    onUpdate: (self) => {
-      gsap.to(marquee, { timeScale: self.direction * 3, duration: 0.2, overwrite: true });
-      gsap.to(marquee, { timeScale: self.direction, duration: 1, delay: 0.25 });
-    },
-  });
-
-  /* ---------- about: words light up while scrolling ---------- */
-  gsap.to('.statement .w', {
-    opacity: 1, stagger: 0.1, ease: 'none',
-    scrollTrigger: { trigger: '.statement', start: 'top 80%', end: 'bottom 45%', scrub: true },
-  });
-
-  /* ---------- projects: heading, card reveal and stacking ---------- */
-  gsap.from('.work-title, .work-count', {
-    yPercent: 60, opacity: 0, duration: 1.2, ease: 'expo.out', stagger: 0.1,
-    scrollTrigger: { trigger: '.work-head', start: 'top 85%' },
-  });
-  const cards = gsap.utils.toArray('.project');
-  // a card taller than the screen would hide its bottom while stuck, so let those scroll normally
-  const fitSticky = () => cards.forEach((c) => c.classList.toggle('no-stick', c.offsetHeight > innerHeight - 110));
-  fitSticky(); addEventListener('resize', fitSticky);
-  cards.forEach((card, i) => {
-    // content slides in when the card arrives
-    gsap.from(card.querySelectorAll('.p-badge, .p-title, .p-desc, .p-sub, .p-feats li, .p-tags, .p-links'), {
-      y: 30, opacity: 0, duration: 0.9, ease: 'expo.out', stagger: 0.05, clearProps: 'opacity,transform',
-      scrollTrigger: { trigger: card, start: 'top 75%' },
-    });
-    gsap.from(card.querySelector('.p-stage'), {
-      y: 70, opacity: 0, scale: 0.96, duration: 1.3, ease: 'expo.out',
-      scrollTrigger: { trigger: card, start: 'top 75%' },
-    });
-    gsap.from(card.querySelector('.p-thumbs'), {
-      y: 20, opacity: 0, duration: 0.8, ease: 'expo.out', delay: 0.3, clearProps: 'all',
-      scrollTrigger: { trigger: card, start: 'top 75%' },
-    });
-    // on larger screens the card shrinks and dims as the next one slides over it
-    const next = cards[i + 1];
-    if (next) {
-      ScrollTrigger.matchMedia({
-        '(min-width: 761px)': () => {
-          gsap.to(card, {
-            scale: 0.93, filter: 'brightness(.6)', ease: 'none',
-            scrollTrigger: { trigger: next, start: 'top 55%', end: 'top 92px', scrub: true },
-          });
-        },
-      });
+  function frame() {
+    if (!running) return;
+    ctx.clearRect(0, 0, w, h);
+    for (const p of pts) {
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0 || p.x > w) p.vx *= -1;
+      if (p.y < 0 || p.y > h) p.vy *= -1;
     }
-  });
-
-  /* ---------- generic reveals ---------- */
-  gsap.utils.toArray('.label, .stats > div, .mail, .foot').forEach((el) => {
-    gsap.from(el, {
-      y: 50, opacity: 0, duration: 1, ease: 'power3.out',
-      scrollTrigger: { trigger: el, start: 'top 98%' },
-    });
-  });
-  gsap.from('.big', {
-    yPercent: 30, opacity: 0, duration: 1.2, ease: 'expo.out',
-    scrollTrigger: { trigger: '.big', start: 'top 85%' },
-  });
-
-  /* ---------- custom cursor ---------- */
-  const cursor = document.getElementById('cursor');
-  if (finePointer) {
-    const cx = gsap.quickTo(cursor, 'x', { duration: 0.35, ease: 'power3' });
-    const cy = gsap.quickTo(cursor, 'y', { duration: 0.35, ease: 'power3' });
-    addEventListener('mousemove', (e) => { cursor.style.opacity = 1; cx(e.clientX); cy(e.clientY); });
-    document.querySelectorAll('a, .theme-btn').forEach((a) => {
-      a.addEventListener('mouseenter', () => cursor.classList.add('big'));
-      a.addEventListener('mouseleave', () => cursor.classList.remove('big'));
-    });
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      for (let j = i + 1; j < pts.length; j++) {
+        const b = pts[j];
+        const dx = a.x - b.x, dy = a.y - b.y, d = dx * dx + dy * dy;
+        if (d < 14000) {
+          ctx.strokeStyle = `rgba(124,200,255,${0.18 * (1 - d / 14000)})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        }
+      }
+      const mx = a.x - mouse.x, my = a.y - mouse.y, md = mx * mx + my * my;
+      if (md < 26000) {
+        ctx.strokeStyle = `rgba(0,185,241,${0.5 * (1 - md / 26000)})`;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(160,215,255,.75)';
+      ctx.beginPath(); ctx.arc(a.x, a.y, 1.6, 0, Math.PI * 2); ctx.fill();
+    }
+    requestAnimationFrame(frame);
   }
-}
 
-/* ---------- dark / light theme ---------- */
-(() => {
-  const root = document.documentElement;
-  const btn = document.getElementById('themeBtn');
+  canvas.parentElement.addEventListener('mousemove', (e) => {
+    const r = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top;
+  });
+  canvas.parentElement.addEventListener('mouseleave', () => (mouse.x = mouse.y = -999));
+  window.addEventListener('resize', resize);
+  resize();
+
+  // only animate while visible
+  new IntersectionObserver(([e]) => {
+    const was = running;
+    running = e.isIntersecting && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (running && !was) requestAnimationFrame(frame);
+  }).observe(canvas);
+})();
+
+// ===== Nav: scrolled state, mobile menu, active link =====
+(function nav() {
+  const nav = document.getElementById('nav');
+  const burger = document.getElementById('burger');
+  const links = document.getElementById('navLinks');
+  const onScroll = () => nav.classList.toggle('scrolled', window.scrollY > 10);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  burger.addEventListener('click', () => {
+    burger.classList.toggle('open');
+    links.classList.toggle('open');
+  });
+  links.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => {
+    burger.classList.remove('open');
+    links.classList.remove('open');
+  }));
+
+  const map = {};
+  links.querySelectorAll('a[href^="#"]').forEach((a) => (map[a.getAttribute('href').slice(1)] = a));
+  const activeObs = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      Object.values(map).forEach((a) => a.classList.remove('active'));
+      if (map[e.target.id]) map[e.target.id].classList.add('active');
+    });
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  document.querySelectorAll('section[id]').forEach((s) => activeObs.observe(s));
+})();
+
+// ===== Reveal on scroll + stat counters =====
+(function reveal() {
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add('in');
+      e.target.querySelectorAll('[data-count]').forEach(countUp);
+      io.unobserve(e.target);
+    });
+  }, { threshold: 0.12 });
+
+  document.querySelectorAll('.reveal').forEach((el) => {
+    // stagger siblings in grids
+    const sibs = [...el.parentElement.children].filter((c) => c.classList.contains('reveal'));
+    el.style.transitionDelay = Math.min(sibs.indexOf(el) * 90, 450) + 'ms';
+    io.observe(el);
+  });
+
+  function countUp(el) {
+    const end = +el.dataset.count, suffix = el.dataset.suffix || '';
+    const t0 = performance.now(), dur = 1400;
+    (function tick(t) {
+      const p = Math.min((t - t0) / dur, 1);
+      const v = Math.round(end * (1 - Math.pow(1 - p, 3)));
+      el.textContent = String(v).padStart(2, '0') + (p === 1 ? suffix : '');
+      if (p < 1) requestAnimationFrame(tick);
+    })(t0);
+  }
+})();
+
+// ===== Process timeline: dot travels down the line as you scroll =====
+(function timeline() {
+  const tl = document.getElementById('timeline');
+  const fill = document.getElementById('tlFill');
+  const dot = document.getElementById('tlDot');
+  if (!tl) return;
+  const update = () => {
+    const r = tl.getBoundingClientRect();
+    const start = window.innerHeight * 0.6;
+    const p = Math.max(0, Math.min(1, (start - r.top) / r.height));
+    fill.style.height = p * 100 + '%';
+    dot.style.top = p * 100 + '%';
+  };
+  window.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
+  update();
+})();
+
+// ===== Sketch: the engraving is re-drawn stroke by stroke with a tapered brush.
+// Each stroke paints with the original print's ink (canvas pattern), so the final
+// artwork keeps the natural engraving tones while every line stays a visible brush line.
+(function sketch() {
+  const paper = document.getElementById('sketchPaper');
+  const canvas = document.getElementById('sketchCanvas');
+  const pen = document.getElementById('pen');
+  const status = document.getElementById('sketchStatus');
+  const caption = status && status.parentElement;
+  const data = window.SKETCH;
+  if (!paper || !canvas || !data) return;
+  const ctx = canvas.getContext('2d');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches || location.search.includes('sketch=instant');
+
+  const OUTLINE_MS = 4200, FILL_START = 3400, FILL_MS = 6000;
+  const ink = new Image();
+  ink.src = 'assets/tower.png';
+
+  // deterministic randomness so every redraw has the same "hand"
+  let seed = 42;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  const strokes = data.o.map(arr => {
+    const pts = [];
+    for (let i = 0; i < arr.length; i += 2) pts.push([arr[i] + (rnd() - .5) * .5, arr[i + 1] + (rnd() - .5) * .5]);
+    let len = 0; const cum = [0];
+    for (let i = 1; i < pts.length; i++) { len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); cum.push(len); }
+    return { pts, cum, len, w: data.ow * (.7 + rnd() * .45), a: .85 + rnd() * .15 };
+  });
+  const totalLen = strokes.reduce((s, k) => s + k.len, 0);
+  const fills = data.f.map(([x1, y1, x2, y2]) => ({
+    x1, y1, x2, y2,
+    w: data.fw * (.62 + rnd() * .3),  // narrower than spacing -> fine paper gaps between lines
+    a: .8 + rnd() * .2,               // pressure variation
+    bend: (rnd() - .5) * 1.2,
+  }));
+
+  let scale = 1, raf = 0, startT = 0, drawnLen = 0, sIdx = 0, sPos = 0, fIdx = 0, started = false, pattern = null;
+
+  function size() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(paper.clientWidth * dpr);
+    canvas.height = Math.round(paper.clientHeight * dpr);
+    scale = paper.clientWidth / data.w;
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    pattern = ctx.createPattern(ink, 'no-repeat');
+  }
+  const movePen = (x, y) => { pen.style.transform = `translate(${x * scale}px, ${y * scale}px)`; };
+  const setStatus = (txt, cls) => { status.textContent = txt; caption.className = 'sketch-caption ' + (cls || ''); };
+  // brush taper: thin at both ends, full in the middle
+  const taper = t => .35 + .65 * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, t))), .55);
+
+  function pointAt(s, d) {
+    let i = 1; while (i < s.cum.length - 1 && s.cum[i] < d) i++;
+    const a = s.pts[i - 1], b = s.pts[i], seg = s.cum[i] - s.cum[i - 1] || 1;
+    const t = Math.max(0, Math.min(1, (d - s.cum[i - 1]) / seg));
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  }
+
+  // outline: drawn in small steps so width can taper along the stroke
+  function drawOutlinesTo(target) {
+    let last = null;
+    ctx.strokeStyle = pattern;
+    while (sIdx < strokes.length && drawnLen < target) {
+      const s = strokes[sIdx];
+      const end = Math.min(s.len, sPos + (target - drawnLen));
+      ctx.globalAlpha = s.a;
+      let d = sPos, p = pointAt(s, d);
+      while (d < end) {
+        const nd = Math.min(end, d + 3);
+        const q = pointAt(s, nd);
+        ctx.lineWidth = s.w * taper((d + nd) / 2 / (s.len || 1));
+        ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+        d = nd; p = q;
+      }
+      last = p;
+      drawnLen += end - sPos; sPos = end;
+      if (sPos >= s.len - 1e-6) { sIdx++; sPos = 0; }
+    }
+    ctx.globalAlpha = 1;
+    return last;
+  }
+
+  // engraving lines: each one a tapered brush stroke with a slight bow
+  function drawFillsTo(target) {
+    let last = null;
+    ctx.strokeStyle = pattern;
+    const N = 5;
+    for (; fIdx < target; fIdx++) {
+      const f = fills[fIdx];
+      ctx.globalAlpha = f.a;
+      let px = f.x1, py = f.y1;
+      for (let k = 1; k <= N; k++) {
+        const t = k / N;
+        const x = f.x1 + (f.x2 - f.x1) * t + Math.sin(Math.PI * t) * f.bend;
+        const y = f.y1 + (f.y2 - f.y1) * t;
+        ctx.lineWidth = f.w * taper(t - .5 / N);
+        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
+        px = x; py = y;
+      }
+      last = [f.x2, f.y2];
+    }
+    ctx.globalAlpha = 1;
+    return last;
+  }
+
+  const easeOut = t => 1 - Math.pow(1 - t, 1.7);
+  const easeInOut = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+  function frame(now) {
+    const t = now - startT;
+    let p = null;
+    if (sIdx < strokes.length) {
+      p = drawOutlinesTo(totalLen * easeOut(Math.min(1, t / OUTLINE_MS)));
+      if (t < FILL_START) setStatus('Sketching the outline…', 'active');
+    }
+    if (t > FILL_START) {
+      const hp = drawFillsTo(Math.floor(fills.length * easeInOut(Math.min(1, (t - FILL_START) / FILL_MS))));
+      if (hp && sIdx >= strokes.length) p = hp;
+      setStatus('Engraving light and shadow…', 'active');
+    }
+    if (p) { movePen(p[0], p[1]); pen.classList.add('on'); }
+    if (sIdx >= strokes.length && fIdx >= fills.length) {
+      pen.classList.remove('on');
+      setStatus('Finished — drawn line by line.', 'finished');
+      return;
+    }
+    raf = requestAnimationFrame(frame);
+  }
+
+  function reset() {
+    cancelAnimationFrame(raf);
+    size();
+    ctx.clearRect(0, 0, data.w, data.h);
+    drawnLen = 0; sIdx = 0; sPos = 0; fIdx = 0; seed = 42;
+  }
+
+  function start() {
+    const go = () => {
+      reset();
+      if (reduce) { drawOutlinesTo(Infinity); drawFillsTo(fills.length); setStatus('Finished — drawn line by line.', 'finished'); return; }
+      startT = performance.now();
+      raf = requestAnimationFrame(frame);
+    };
+    ink.complete && ink.naturalWidth ? go() : ink.addEventListener('load', go, { once: true });
+  }
+
+  new IntersectionObserver(([e], obs) => {
+    if (e.isIntersecting && !started) { started = true; obs.disconnect(); setTimeout(start, 350); }
+  }, { threshold: 0.35 }).observe(paper);
+
+  document.getElementById('redraw').addEventListener('click', () => { started = true; start(); });
+
+  let rt;
+  window.addEventListener('resize', () => {
+    clearTimeout(rt);
+    rt = setTimeout(() => {
+      if (!started) return;
+      if (fIdx >= fills.length) { reset(); drawOutlinesTo(Infinity); drawFillsTo(fills.length); }
+      else start();
+    }, 200);
+  });
+})();
+
+// ===== Theme toggle (dark by default, remembered) =====
+(function theme() {
+  const btn = document.getElementById('themeToggle');
   const meta = document.querySelector('meta[name="theme-color"]');
+  if (!btn) return;
+  const root = document.documentElement;
   const sync = () => {
-    const light = root.dataset.theme === 'light';
-    btn.setAttribute('aria-label', light ? 'Switch to dark theme' : 'Switch to light theme');
-    if (meta) meta.content = light ? '#f3efe8' : '#0d0d0d';
+    const dark = root.getAttribute('data-theme') === 'dark';
+    btn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+    if (meta) meta.setAttribute('content', dark ? '#060d1b' : '#f8fbfe');
   };
   sync();
   btn.addEventListener('click', () => {
-    const light = root.dataset.theme !== 'light';
+    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     root.classList.add('theme-anim');
-    if (light) root.dataset.theme = 'light'; else delete root.dataset.theme;
-    try { localStorage.setItem('theme', light ? 'light' : 'dark'); } catch (e) {}
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('theme', next); } catch (e) {}
     sync();
-    clearTimeout(btn._t);
-    btn._t = setTimeout(() => root.classList.remove('theme-anim'), 600);
+    setTimeout(() => root.classList.remove('theme-anim'), 400);
   });
 })();
 
-/* ---------- interactive terminal (easter egg) ---------- */
-(() => {
-  const term = document.getElementById('term');
-  const launch = document.getElementById('termLaunch');
-  const out = document.getElementById('termOut');
-  const body = document.getElementById('termBody');
-  const form = document.getElementById('termForm');
-  const input = document.getElementById('termIn');
-  const canvas = document.getElementById('termMatrix');
-  const LINKS = { github: 'https://github.com/Sulana-UX', linkedin: 'https://www.linkedin.com/in/sulana-uduwana' };
-  const history = []; let hIdx = 0; let booted = false; let busy = false;
-
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const pad = (s, n) => esc(s) + '&nbsp;'.repeat(Math.max(1, n - s.length));
-  const print = (html = '', cls = '') => {
-    const p = document.createElement('div');
-    p.className = 'tl' + (cls ? ' ' + cls : '');
-    p.innerHTML = html || '&nbsp;';
-    out.appendChild(p);
-    body.scrollTop = body.scrollHeight;
-    return p;
-  };
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const typeOut = async (lines, delay = 45) => { for (const l of lines) { print(l); await sleep(delay); } };
-
-  /* project data is read from the page, so the terminal stays in sync with the cards */
-  const projects = () => [...document.querySelectorAll('.project')].map((c) => ({
-    name: c.querySelector('.p-title').lastChild.textContent.trim(),
-    tag: c.querySelector('.p-tagline').textContent.trim(),
-    tags: [...c.querySelectorAll('.p-tags li')].map((t) => t.textContent),
-    links: [...c.querySelectorAll('.p-link')].map((a) => ({ label: a.firstChild.textContent.trim(), href: a.href })),
-    el: c,
-  }));
-  const link = (href, label) => `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(label)}</a>`;
-  const k = (s) => `<span class="k">${s}</span>`;
-
-  const COMMANDS = {
-    help: 'list all commands',
-    whoami: 'who is Sulana?',
-    projects: 'list my projects',
-    open: 'open a project, e.g. open 1',
-    skills: 'tech I work with',
-    contact: 'send me a message',
-    github: 'open my GitHub',
-    linkedin: 'open my LinkedIn',
-    theme: 'switch dark / light',
-    hack: 'try it ;)',
-    'sudo hire-me': '...',
-    clear: 'clear the screen',
-    exit: 'close the terminal',
-  };
-
-  function openMail() {
-    setTimeout(() => { close(); openComposer({ preventDefault() {}, currentTarget: launch }); }, 650);
-  }
-
-  const run = {
-    help() {
-      print('Available commands:', 'dim');
-      Object.entries(COMMANDS).forEach(([c, d]) => print('  ' + k(pad(c, 15)) + `<span class="dim">${d}</span>`));
-    },
-    async whoami() {
-      await typeOut([
-        '<span class="hl">Sulana Uduwana</span> — Software Engineer, Sri Lanka',
-        'Full-stack web &amp; mobile apps, built with a <span class="hl">security-first</span> mindset.',
-        'React · Node.js · Python · Flutter · Firebase · FastAPI',
-        `<span class="ok">●</span> Available for work — type ${k('contact')} to say hi.`,
-      ], 90);
-    },
-    projects() {
-      projects().forEach((p, i) => print(`  ${k('[' + (i + 1) + ']')} <span class="hl">${esc(p.name)}</span> <span class="dim">— ${esc(p.tag)}</span>`));
-      print(`Type ${k('open &lt;number&gt;')} to jump to one.`, 'dim');
-    },
-    open(arg) {
-      const list = projects();
-      const n = parseInt(arg, 10);
-      const p = list[n - 1] || (arg && list.find((x) => x.name.toLowerCase().startsWith(arg.toLowerCase())));
-      if (!p) { print(`open: project not found. Try ${k('open 1')} to ${k('open ' + list.length)}.`, 'err'); return; }
-      print(`Opening <span class="hl">${esc(p.name)}</span> …`);
-      print('  stack: ' + p.tags.map(esc).join(', '), 'dim');
-      print('  ' + p.links.map((l) => link(l.href, l.label + ' ↗')).join('   '));
-      setTimeout(() => { close(); p.el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 1400);
-    },
-    skills() {
-      const bar = (n) => '<span class="ok">' + '█'.repeat(n) + '</span><span class="dim">' + '░'.repeat(10 - n) + '</span>';
-      [['Frontend', 'React, Vite, Flutter, GSAP', 9], ['Backend', 'Node.js, Express, FastAPI, Python', 8],
-       ['Data', 'Firebase, Firestore, Supabase, SQLAlchemy', 8], ['Security', 'JWT, Argon2, OWASP, forensics', 9]]
-        .forEach(([g, t, n]) => print('  ' + k(pad(g, 10)) + bar(n) + `&nbsp;&nbsp;<span class="dim">${t}</span>`));
-      const all = new Set(projects().flatMap((p) => p.tags));
-      print(`  ${all.size} technologies across my projects.`, 'dim');
-    },
-    contact() { print('Opening a new message … <span class="ok">✓</span>'); openMail(); },
-    github() { print('→ ' + link(LINKS.github, LINKS.github)); window.open(LINKS.github, '_blank', 'noopener'); },
-    linkedin() { print('→ ' + link(LINKS.linkedin, LINKS.linkedin)); window.open(LINKS.linkedin, '_blank', 'noopener'); },
-    theme(arg) {
-      const light = document.documentElement.dataset.theme === 'light';
-      const want = arg === 'light' || arg === 'dark' ? arg : (light ? 'dark' : 'light');
-      if ((want === 'light') !== light) document.getElementById('themeBtn').click();
-      print(`Theme set to <span class="hl">${want}</span>.`);
-    },
-    async hack() {
-      await typeOut([
-        '<span class="dim">$ nmap -sV sulana-portfolio.local</span>',
-        'Scanning 1 host … ports 22, 80, 443 open',
-        '<span class="dim">$ ./exploit --target mainframe</span>',
-        'Bypassing firewall ██████████ 100%',
-      ], 320);
-      await matrix(2600);
-      print('<span class="ok">ACCESS GRANTED.</span> Just kidding — this site is hardened 😎', 'win');
-      print(`Real security work: ${k('open traceMind')} or ${k('open expensewise')}.`, 'dim');
-    },
-    async 'sudo hire-me'() {
-      print('[sudo] password for recruiter: ********', 'dim');
-      await sleep(700);
-      await typeOut([
-        '<span class="ok">✓</span> Permission granted.',
-        '<span class="ok">✓</span> Coffee ready ☕',
-        '<span class="ok">✓</span> Opening a message to Sulana …',
-      ], 400);
-      openMail();
-    },
-    sudo() { print(`Nice try. Did you mean ${k('sudo hire-me')}?`, 'err'); },
-    clear() { out.innerHTML = ''; },
-    exit() { close(); },
-    ls() { print(`${k('about/')}&nbsp;&nbsp;${k('projects/')}&nbsp;&nbsp;${k('skills.txt')}&nbsp;&nbsp;${k('contact.sh')}&nbsp;&nbsp;<span class="dim">secret.txt</span>`); },
-    cat(arg) {
-      if (arg && arg.toLowerCase() === 'secret.txt') print(`🥚 You found the easter egg! Now type ${k('sudo hire-me')}.`);
-      else if (arg) print(`cat: ${esc(arg)}: no such file. Try ${k('cat secret.txt')}`, 'err');
-      else print('usage: cat &lt;file&gt;', 'dim');
-    },
-    date() { print(esc(new Date().toString())); },
-    echo(arg) { print(esc(arg || '')); },
-  };
-  const aliases = { about: 'whoami', '?': 'help', cls: 'clear', quit: 'exit', mail: 'contact', email: 'contact', dir: 'ls', work: 'projects' };
-
-  async function exec(raw) {
-    const line = raw.trim();
-    print(`<span class="ps"><b>sulana@portfolio</b>:<em>~</em>$</span> ${esc(line)}`);
-    if (!line) return;
-    history.push(line); hIdx = history.length;
-    const lower = line.toLowerCase().replace(/\s+/g, ' ');
-    if (run[lower] && lower.includes(' ')) return run[lower]();
-    const parts = line.split(/\s+/);
-    const cmd = aliases[parts[0].toLowerCase()] || parts[0].toLowerCase();
-    const arg = parts.slice(1).join(' ') || undefined;
-    if (Object.prototype.hasOwnProperty.call(run, cmd)) return run[cmd](arg);
-    print(`command not found: ${esc(parts[0])} — type ${k('help')}`, 'err');
-  }
-
-  /* green "matrix" rain over the terminal */
-  function matrix(ms) {
-    return new Promise((resolve) => {
-      const ctx = canvas.getContext('2d');
-      canvas.hidden = false;
-      const w = (canvas.width = body.clientWidth), h = (canvas.height = body.clientHeight);
-      const fs = 15, drops = Array.from({ length: Math.ceil(w / fs) }, () => Math.random() * -25);
-      const chars = 'アイウエオカキクケコサシスセソ01SULANA<>/{}#$';
-      const t0 = performance.now();
-      (function frame(t) {
-        ctx.fillStyle = 'rgba(8,10,9,.16)'; ctx.fillRect(0, 0, w, h);
-        ctx.font = fs + 'px monospace';
-        drops.forEach((y, i) => {
-          ctx.fillStyle = Math.random() > 0.95 ? '#eaffea' : '#39ff7a';
-          ctx.fillText(chars[(Math.random() * chars.length) | 0], i * fs, y * fs);
-          drops[i] = y * fs > h && Math.random() > 0.95 ? 0 : y + 1;
-        });
-        if (t - t0 < ms) requestAnimationFrame(frame);
-        else { canvas.hidden = true; ctx.clearRect(0, 0, w, h); resolve(); }
-      })(t0);
-    });
-  }
-
-  async function boot() {
-    booted = true;
-    await typeOut([
-      `<span class="dim">Last login: ${esc(new Date().toDateString())} on ttys001</span>`,
-      'Welcome to <span class="hl">Sulana\'s portfolio</span> terminal.',
-      `Type ${k('help')} to see what I can do. Try ${k('hack')} or ${k('sudo hire-me')} 😉`,
-      '',
-    ], 140);
-  }
-
-  function open() {
-    term.hidden = false;
-    document.documentElement.style.overflow = 'hidden';
-    requestAnimationFrame(() => term.classList.add('open'));
-    setTimeout(() => input.focus({ preventScroll: true }), 60);
-    if (!booted) { busy = true; boot().then(() => { busy = false; }); }
-  }
-  function close() {
-    if (term.hidden) return;
-    term.classList.remove('open');
-    document.documentElement.style.overflow = '';
-    setTimeout(() => { term.hidden = true; }, 260);
-    launch.focus({ preventScroll: true });
-  }
-
-  launch.addEventListener('click', open);
-  document.getElementById('termClose').addEventListener('click', close);
-  term.addEventListener('click', (e) => { if (e.target === term) close(); });
-  body.addEventListener('click', (e) => { if (e.target.tagName !== 'A' && !getSelection().toString()) input.focus({ preventScroll: true }); });
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (busy) return;
-    const v = input.value; input.value = '';
-    busy = true;
-    try { await exec(v); } finally { busy = false; }
-  });
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowUp' && history.length) { e.preventDefault(); hIdx = Math.max(0, hIdx - 1); input.value = history[hIdx]; }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); hIdx = Math.min(history.length, hIdx + 1); input.value = history[hIdx] || ''; }
-    else if (e.key === 'Tab') {
-      e.preventDefault();
-      const v = input.value.toLowerCase();
-      if (!v) return;
-      const hit = Object.keys(COMMANDS).filter((c) => c.startsWith(v));
-      if (hit.length === 1) input.value = hit[0];
-      else if (hit.length > 1) print(hit.join('&nbsp;&nbsp;&nbsp;'), 'dim');
-    } else if (e.key.toLowerCase() === 'l' && e.ctrlKey) { e.preventDefault(); out.innerHTML = ''; }
-  });
-  document.addEventListener('keydown', (e) => {
-    if (!term.hidden && e.key === 'Escape') { close(); return; }
-    const el = document.activeElement;
-    const typing = el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
-    if (term.hidden && !typing && (e.key === '`' || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey)))) { e.preventDefault(); open(); }
-  });
-})();
+document.getElementById('year').textContent = new Date().getFullYear();

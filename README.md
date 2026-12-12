@@ -1,21 +1,26 @@
-# My Portfolio
+# Sulana Uduwana — Portfolio
 
-Personal portfolio website built with HTML, CSS, JavaScript and GSAP.
+Personal portfolio of **Sulana Uduwana**, Software Engineer.
 
-## Features
+**Live:** https://sulana-ux.github.io/my-portfolio/
 
-- Dark, editorial-style design
-- Animated intro loader and large name reveal with the portrait in front
-- Mouse parallax and scroll animations (GSAP ScrollTrigger)
-- Scroll-reactive marquee and word-by-word text reveal
-- Fully responsive
+## Highlights
+- Dark hero with the name behind the portrait, circuit traces with travelling light pulses and mouse parallax
+- An engraving that draws itself line by line with a tapered brush
+- Bento "What I do" grid with small live visuals (seat map, terminal, table, scatter plot)
+- Projects with screen-recorded videos that play only while on screen
+- Skills with brand logos, education and certifications
+- Dark / light theme toggle (dark by default, remembered per visitor)
 
 ## Tech
-
-- HTML5, CSS3, vanilla JavaScript
-- [GSAP](https://gsap.com/) + ScrollTrigger
-- Google Fonts: Anton, Instrument Serif, Inter
+Plain HTML, CSS and JavaScript. No build step, no frameworks.
 
 ## Run locally
+Open `index.html` in a browser, or serve the folder:
 
-No build step needed. Open `index.html` in a browser.
+```bash
+npx serve .
+```
+
+## Projects featured
+Cineverse · Dine AI · LANKARA · Monsoon Ridge · TraceMind AI · ExpenseWise
