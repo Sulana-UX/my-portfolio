@@ -378,11 +378,16 @@
   document.querySelectorAll('[data-arch]').forEach(btn => btn.addEventListener('click', e => {
     e.preventDefault();
     lastBtn = btn;
-    modal.showModal();
+    if (typeof modal.showModal === 'function') modal.showModal();
+    else { modal.setAttribute('open', ''); modal.classList.add('fallback'); }
     render(btn.dataset.arch);
     document.documentElement.classList.add('modal-open');
   }));
-  const close = () => modal.close();
+  const close = () => {
+    if (typeof modal.close === 'function') modal.close();
+    else { modal.removeAttribute('open'); modal.classList.remove('fallback'); modal.dispatchEvent(new Event('close')); }
+  };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && modal.hasAttribute('open')) close(); });
   modal.querySelector('.arch-close').addEventListener('click', close);
   modal.addEventListener('click', e => { if (e.target === modal) close(); }); // backdrop
   modal.addEventListener('close', () => {
