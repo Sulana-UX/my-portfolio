@@ -15,7 +15,7 @@
   <link rel="icon" href="assets/favicon.svg?v=2" type="image/svg+xml" />
   <link rel="icon" href="assets/favicon-32.png?v=2" type="image/png" sizes="32x32" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2" />
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body>
 
@@ -116,29 +116,70 @@
     </div>
   </section>
 
-  <!-- SKETCH: engraving drawn line by line -->
-  <section class="section sketch-section" id="craft">
-    <div class="container sketch-grid">
-      <div class="sketch-text reveal">
-        <span class="eyebrow">My approach</span>
-        <h2>Every great build starts with a <span class="grad">sketch.</span></h2>
-        <p>Like the architects of old cathedrals, I design the structure before laying a single stone. Clear architecture, careful details and patient craft turn a rough outline into something that lasts.</p>
-        <ul class="sketch-points">
-          <li><b>Outline</b><span>Plan the architecture and the data flow.</span></li>
-          <li><b>Detail</b><span>Shape every component with care.</span></li>
-          <li><b>Finish</b><span>Polish, secure and ship something real.</span></li>
-        </ul>
-        <button class="btn btn-ghost btn-sm" id="redraw" type="button">
-          <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Redraw sketch
-        </button>
+  <!-- LIVE CODE: a component gets typed and renders next to it -->
+  <section class="section livecode-section" id="livecode">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow">From code to product</span>
+        <h2>I write the code. <span class="grad">You get the product.</span></h2>
+        <p>Watch a component get written and come to life, the way I build every day. Pick a file to see another one.</p>
       </div>
-      <div class="sketch-frame reveal">
-        <div class="sketch-paper" id="sketchPaper">
-          <img src="assets/paper.webp" alt="" class="sketch-img" aria-hidden="true" />
-          <canvas id="sketchCanvas" role="img" aria-label="Engraving of a Gothic cathedral tower, drawn line by line"></canvas>
-          <span class="pen" id="pen" aria-hidden="true"></span>
+
+      <div class="lc reveal" id="liveCode">
+        <div class="lc-editor" aria-hidden="true">
+          <div class="lc-bar">
+            <span class="lc-dots"><i></i><i></i><i></i></span>
+            <div class="lc-tabs" role="tablist">
+              <button type="button" class="lc-tab active" data-i="0">ProfileCard.jsx</button>
+              <button type="button" class="lc-tab" data-i="1">SeatPicker.jsx</button>
+              <button type="button" class="lc-tab" data-i="2">SpendChart.jsx</button>
+            </div>
+          </div>
+          <pre class="lc-code"><code id="lcCode"></code></pre>
+          <div class="lc-status"><span><i class="lc-live"></i>Live</span><span id="lcPos">Ln 1, Col 1</span><span>JSX · UTF-8</span></div>
         </div>
-        <div class="sketch-caption"><span class="cap-dot"></span><span id="sketchStatus">Waiting for the pen…</span></div>
+
+        <div class="lc-bridge" aria-hidden="true"><i></i><i></i><i></i></div>
+
+        <div class="lc-preview">
+          <div class="lc-bar lc-bar-light">
+            <span class="lc-dots"><i></i><i></i><i></i></span>
+            <span class="lc-url"><svg class="lc-reload" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>localhost:5173</span>
+          </div>
+          <div class="lc-canvas" id="lcCanvas">
+            <!-- 0: profile card -->
+            <div class="lc-scene" data-scene="0">
+              <div class="pv-card" data-s="card">
+                <div class="pv-avatar" data-s="avatar"><img src="assets/me.webp" alt="" /><i></i></div>
+                <h4 data-s="name">Sulana Uduwana</h4>
+                <p data-s="role">Software Engineer</p>
+                <div class="pv-tags" data-s="tags"><span>React</span><span>Node</span><span>Python</span></div>
+                <span class="pv-btn" data-s="btn">Let's build &rarr;</span>
+              </div>
+            </div>
+            <!-- 1: seat picker -->
+            <div class="lc-scene" data-scene="1">
+              <div class="pv-seats">
+                <div class="pv-screen" data-s="screen"><span>Screen 1</span></div>
+                <div class="pv-grid" data-s="seats"></div>
+                <div class="pv-total" data-s="total"><span>2 seats &times; LKR 1,200</span><b>LKR 2,400</b></div>
+                <span class="pv-btn" data-s="btn">Book 2 seats</span>
+              </div>
+            </div>
+            <!-- 2: spend chart -->
+            <div class="lc-scene" data-scene="2">
+              <div class="pv-panel" data-s="panel">
+                <span class="pv-title">November spending</span>
+                <div class="pv-sum" data-s="total"><b>LKR 48,250</b><em>&darr; 12% vs Oct</em></div>
+                <div class="pv-bars" data-s="bars"><i style="--h:.55;--c:var(--primary)"></i><i style="--h:.8;--c:var(--primary)"></i><i style="--h:.42;--c:var(--primary)"></i><i style="--h:.68;--c:var(--primary)"></i><i style="--h:.92;--c:#00b9f1"></i></div>
+                <div class="pv-weeks" data-s="bars"><span>W1</span><span>W2</span><span>W3</span><span>W4</span><span>Now</span></div>
+                <div class="pv-legend" data-s="legend"><span><i style="background:#0066e6"></i>Food</span><span><i style="background:#00b9f1"></i>Transport</span><span><i style="background:#f5a524"></i>Bills</span></div>
+              </div>
+            </div>
+            <p class="lc-wait">Waiting for code&hellip;</p>
+          </div>
+          <div class="lc-toast" id="lcToast">&check; Hot reload &middot; <span>12</span>ms</div>
+        </div>
       </div>
     </div>
   </section>
@@ -652,7 +693,7 @@
     <a href="mailto:sulanav02@gmail.com" data-mail-direct>Open mail app</a>
   </div>
 
-  <script src="assets/sketch-data.js?v=3"></script>
-  <script src="script.js?v=3"></script>
+  <script src="script.js?v=4"></script>
+  <script src="livecode.js?v=7"></script>
 </body>
 </html>
